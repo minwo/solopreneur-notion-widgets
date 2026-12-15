@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Focus Clock — Notion Widget</title>
+<meta name="color-scheme" content="light dark">
+<style>
+  :root{
+    --bg:#ffffff;
+    --fg:#191919;
+    --muted:#787774;
+    --line:#ebebea;
+    --field:#fbfbfa;
+    --track:#f1f1ef;
+    --accent:#4f46e5;
+    --accent-soft:rgba(79,70,229,.13);
+    --radius:14px;
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue","Pretendard","Apple SD Gothic Neo",Arial,sans-serif;
+  }
+  html[data-theme="dark"]{
+    --bg:#191919; --fg:#e9e9e7; --muted:#9b9a97; --line:#2e2e2e; --field:#202020; --track:#262626;
+  }
+  html[data-theme="paper"]{
+    --bg:#f8f4ea; --fg:#2f2a24; --muted:#8a8172; --line:#e6dccb; --field:#f3ecdd; --track:#ece3d3;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--fg);
+    font-family:var(--font);
+    -webkit-font-smoothing:antialiased;
+    display:grid;
+    place-items:center;
+    padding:14px;
+  }
+  .card{
+    width:100%;
+    max-width:520px;
+    padding:clamp(14px,4vw,20px) clamp(16px,4.4vw,22px) clamp(12px,3.4vw,16px);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    background:var(--bg);
+  }
+
+  /* clock */
+  .clock{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:14px}
+  .date{font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding-bottom:5px}
+  .time{
+    display:flex;align-items:baseline;gap:3px;
+    font-size:clamp(30px,9vw,38px);
+    font-weight:700;
+    letter-spacing:-.035em;
+    line-height:1;
+    font-variant-numeric:tabular-nums;
+  }
+  .time .sec{font-size:.5em;font-weight:600;color:var(--muted);letter-spacing:-.01em}
+  .time .suffix{font-size:.36em;font-weight:650;color:var(--muted);letter-spacing:.02em;margin-left:2px}
+  .shrink{flex:1 1 auto;min-width:12px;height:1px;background:var(--line);margin-bottom:9px}
+
+  /* timer */
+  .timer{padding-top:12px;border-top:1px solid var(--line)}
+  .modes{display:flex;gap:4px;padding:3px;background:var(--track);border-radius:9px;margin-bottom:12px}
+  .mode{
+    flex:1;appearance:none;border:0;background:transparent;cursor:pointer;
+    font-family:inherit;font-size:11px;font-weight:650;letter-spacing:.01em;
+    color:var(--muted);padding:6px 4px;border-radius:7px;
+    transition:background .15s,color .15s;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .mode:hover{color:var(--fg)}
+  .mode.is-active{background:var(--bg);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+  html[data-theme="dark"] .mode.is-active{background:#2b2b2b;box-shadow:none}
+
+  .timer-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .ring{position:relative;width:56px;height:56px;flex:none}
+  .ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
+  .ring .track-c{fill:none;stroke:var(--track);stroke-width:4}
+  .ring .prog-c{fill:none;stroke:var(--accent);stroke-width:4;stroke-linecap:round;transition:stroke-dashoffset .3s linear}
+  .timer-info{flex:1 1 auto;min-width:88px}
+  .count{font-size:clamp(22px,6.4vw,26px);font-weight:700;letter-spacing:-.02em;line-height:1.05;font-variant-numeric:tabular-nums}
+  .session{font-size:11px;color:var(--muted);margin-top:3px;letter-spacing:.01em}
+  .actions{display:flex;gap:6px;flex:none}
+  .btn{
+    appearance:none;border:1px solid var(--line);background:transparent;color:var(--fg);
+    font-family:inherit;font-size:11.5px;font-weight:650;letter-spacing:.01em;
+    padding:8px 13px;border-radius:9px;cursor:pointer;white-space:nowrap;
+    transition:opacity .15s,background .15s,border-color .15s,transform .05s;
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{opacity:.9}
+  .btn.ghost{color:var(--muted)}
+  .btn.ghost:hover{color:var(--fg);border-color:var(--muted)}
+
+  .opts{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;padding-top:11px;border-top:1px dashed var(--line)}
+  .opt{display:flex;align-items:center;gap:5px;font-size:10.5px;color:var(--muted);cursor:pointer;user-select:none}
+  .opt input{appearance:none;width:12px;height:12px;border:1.5px solid var(--line);border-radius:4px;margin:0;cursor:pointer;position:relative;flex:none}
+  .opt input:checked{background:var(--accent);border-color:var(--accent)}
+  .opt input:checked::after{
+    content:"";position:absolute;left:3px;top:1px;width:4px;height:7px;
+    border:solid #fff;border-width:0 1.6px 1.6px 0;transform:rotate(42deg);
+  }
+  .opt input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .status-note{font-size:10.5px;color:var(--accent);font-weight:600;margin-left:auto;opacity:0;transition:opacity .25s}
+  .status-note.show{opacity:1}
+  @media (max-width:320px){
+    .actions{width:100%}
+    .btn{flex:1}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .ring .prog-c{transition:none}
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="clock">
+    <div>
+      <div class="date" id="date">—</div>
+      <div class="time">
+        <span id="hm">00:00</span><span class="sec" id="sec">:00</span><span class="suffix" id="suffix" hidden>AM</span>
+      </div>
+    </div>
+    <i class="shrink" aria-hidden="true"></i>
+  </div>
+
+  <section class="timer" aria-label="Pomodoro timer">
+    <div class="modes" role="tablist" aria-label="Session type">
+      <button class="mode is-active" type="button" role="tab" aria-selected="true" data-mode="work">Focus · 25</button>
+      <button class="mode" type="button" role="tab" aria-selected="false" data-mode="break">Break · 5</button>
+    </div>
+
+    <div class="timer-row">
+      <div class="ring" aria-hidden="true">
+        <svg viewBox="0 0 56 56">
+          <circle class="track-c" cx="28" cy="28" r="25"></circle>
+          <circle class="prog-c" id="ring" cx="28" cy="28" r="25"></circle>
+        </svg>
+      </div>
+      <div class="timer-info">
+        <div class="count" id="count" role="timer" aria-live="off">25:00</div>
+        <div class="session" id="session">Focus session</div>
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="toggle" type="button">Start</button>
+        <button class="btn ghost" id="reset" type="button">Reset</button>
+      </div>
+    </div>
+
+    <div class="opts">
+      <label class="opt"><input type="checkbox" id="sound" checked> Sound</label>
+      <label class="opt"><input type="checkbox" id="notify"> Notify</label>
+      <label class="opt"><input type="checkbox" id="auto"> Auto-next</label>
+      <span class="status-note" id="note">Break time</span>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var qs = new URLSearchParams(window.location.search);
+  function str(key, fallback) {
+    var v = qs.get(key);
+    return v === null || v.trim() === "" ? fallback : v.trim();
+  }
+
+  /* theme */
+  var theme = (str("theme", "light") || "light").toLowerCase();
+  if (!/^(light|dark|paper)$/.test(theme)) theme = "light";
+  document.documentElement.setAttribute("data-theme", theme);
+
+  /* accent */
+  var accent = str("accent", "#4f46e5").replace(/^#/, "");
+  if (!/^([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(accent)) accent = "4f46e5";
+  if (accent.length === 3) accent = accent.split("").map(function (c) { return c + c; }).join("");
+  var rgb = [0, 2, 4].map(function (i) { return parseInt(accent.substr(i, 2), 16); });
+  var root = document.documentElement.style;
+  root.setProperty("--accent", "#" + accent.toLowerCase());
+  root.setProperty("--accent-soft", "rgba(" + rgb.join(",") + ",0.13)");
+
+  /* clock format */
+  var clockFormat = str("format", "24") === "12" ? "12" : "24";
+  var el = {
+    date: document.getElementById("date"),
+    hm: document.getElementById("hm"),
+    sec: document.getElementById("sec"),
+    suffix: document.getElementById("suffix"),
+    count: document.getElementById("count"),
+    session: document.getElementById("session"),
+    ring: document.getElementById("ring"),
+    toggle: document.getElementById("toggle"),
+    reset: document.getElementById("reset"),
+    sound: document.getElementById("sound"),
+    notify: document.getElementById("notify"),
+    auto: document.getElementById("auto"),
+    note: document.getElementById("note")
+  };
+
+  /* ---------- clock ---------- */
+  var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+
+  function drawClock() {
+    var now = new Date();
+    var h = now.getHours();
+    var m = now.getMinutes();
+    var s = now.getSeconds();
+    var suffix = "";
+
+    if (clockFormat === "12") {
+      suffix = h < 12 ? "AM" : "PM";
+      h = h % 12 || 12;
+    }
+    el.hm.textContent = (clockFormat === "12" ? h : pad(h)) + ":" + pad(m);
+    el.sec.textContent = ":" + pad(s);
+    if (clockFormat === "12") {
+      el.suffix.hidden = false;
+      el.suffix.textContent = suffix;
+    }
+    el.date.textContent = DAYS[now.getDay()] + ", " + MONTHS[now.getMonth()] + " " + now.getDate();
+  }
+  drawClock();
+  setInterval(drawClock, 1000);
+
+  /* ---------- pomodoro ---------- */
+  var DURATIONS = { work: 25 * 60 * 1000, "break": 5 * 60 * 1000 };
+  var LABELS = { work: "Focus session", "break": "Break session" };
+  var CIRC = 2 * Math.PI * 25;
+
+  el.ring.style.strokeDasharray = CIRC.toFixed(2);
+  el.ring.style.strokeDashoffset = "0";
+
+  var mode = "work";
+  var total = DURATIONS[mode];
+  var remaining = total;
+  var endAt = 0;
+  var running = false;
+  var ticker = null;
+  var touched = false;
+
+  var STORE_KEY = "sfo.focusClock.v1";
+  var storageOK = (function () {
+    try {
+      window.localStorage.setItem("__sfo", "1");
+      window.localStorage.removeItem("__sfo");
+      return true;
+    } catch (e) { return false; }
+  })();
+
+  function readPrefs() {
+    if (!storageOK) return null;
+    try {
+      var raw = window.localStorage.getItem(STORE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+  var prefs = readPrefs() || {};
+
+  el.sound.checked = prefs.sound !== false;
+  el.notify.checked = !!prefs.notify;
+  el.auto.checked = !!prefs.auto;
+
+  function savePrefs() {
+    if (!storageOK) return;
+    try {
+      window.localStorage.setItem(STORE_KEY, JSON.stringify({
+        sound: el.sound.checked,
+        notify: el.notify.checked,
+        auto: el.auto.checked
+      }));
+    } catch (e) {}
+  }
+  [el.sound, el.notify, el.auto].forEach(function (input) {
+    input.addEventListener("change", savePrefs);
+  });
+
+  function paint() {
+    var left = Math.max(0, remaining);
+    var secs = Math.ceil(left / 1000);
+    el.count.textContent = pad(Math.floor(secs / 60)) + ":" + pad(secs % 60);
+
+    var elapsedFraction = total > 0 ? 1 - left / total : 0;
+    el.ring.style.strokeDashoffset = (CIRC * Math.min(1, Math.max(0, elapsedFraction))).toFixed(2);
+    el.toggle.textContent = running ? "Pause" : "Start";
+    el.session.textContent = LABELS[mode] + (running ? "" : (touched ? " · paused" : " · ready"));
+  }
+
+  function stopTicker() {
+    if (ticker) { clearInterval(ticker); ticker = null; }
+  }
+
+  function startTicker() {
+    stopTicker();
+    ticker = setInterval(function () {
+      remaining = endAt - Date.now();
+      if (remaining <= 0) {
+        remaining = 0;
+        paint();
+        stopTicker();
+        complete();
+        return;
+      }
+      paint();
+    }, 200);
+  }
+
+  function start() {
+    if (running) return;
+    running = true;
+    touched = true;
+    endAt = Date.now() + remaining;
+    startTicker();
+    paint();
+  }
+
+  function pause() {
+    if (!running) return;
+    running = false;
+    remaining = Math.max(0, endAt - Date.now());
+    stopTicker();
+    paint();
+  }
+
+  function resetSession() {
+    running = false;
+    touched = false;
+    stopTicker();
+    total = DURATIONS[mode];
+    remaining = total;
+    paint();
+  }
+
+  /* ---- audio ---- */
+  var audioCtx = null;
+  function primeAudio() {
+    if (!el.sound.checked) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    } catch (e) {}
+  }
+  function chime() {
+    if (!el.sound.checked) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      var now = audioCtx.currentTime;
+      [880, 1174.7, 1568].forEach(function (freq, i) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        var t = now + i * 0.18;
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.16, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.36);
+      });
+    } catch (e) {}
+  }
+
+  function notifyUser(nextMode) {
+    if (!el.notify.checked) return;
+    try {
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+      new Notification(nextMode === "break" ? "Focus session complete" : "Break is over", {
+        body: nextMode === "break" ? "Take 5 minutes. You earned it." : "Back to a 25-minute focus block.",
+        silent: true
+      });
+    } catch (e) {}
+  }
+
+  function flash(text) {
+    el.note.textContent = text;
+    el.note.classList.add("show");
+    clearTimeout(flash.timer);
+    flash.timer = setTimeout(function () { el.note.classList.remove("show"); }, 3200);
+  }
+
+  function complete() {
+    running = false;
+    chime();
+    var next = mode === "work" ? "break" : "work";
+    notifyUser(next);
+    mode = next;
+    total = DURATIONS[mode];
+    remaining = total;
+    touched = false;
+    syncModes();
+    paint();
+    flash(mode === "break" ? "Focus done — break 5 min" : "Break over — back to focus");
+    if (el.auto.checked) start();
+  }
+
+  function syncModes() {
+    document.querySelectorAll(".mode").forEach(function (btn) {
+      var on = btn.getAttribute("data-mode") === mode;
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+    });
+  }
+
+  document.querySelectorAll(".mode").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var next = btn.getAttribute("data-mode");
+      if (next === mode) return;
+      mode = next;
+      syncModes();
+      resetSession();
+    });
+  });
+
+  el.toggle.addEventListener("click", function () {
+    primeAudio();
+    if (running) pause(); else start();
+  });
+
+  el.reset.addEventListener("click", resetSession);
+
+  el.notify.addEventListener("change", function () {
+    if (!el.notify.checked) return;
+    try {
+      if (!("Notification" in window)) { el.notify.checked = false; savePrefs(); return; }
+      if (Notification.permission === "default") {
+        Notification.requestPermission().then(function (p) {
+          if (p !== "granted") { el.notify.checked = false; savePrefs(); }
+        }).catch(function () {});
+      } else if (Notification.permission === "denied") {
+        el.notify.checked = false;
+        savePrefs();
+        flash("Notifications blocked here");
+      }
+    } catch (e) {}
+  });
+
+  /* spacebar toggles the timer when the widget has focus */
+  document.addEventListener("keydown", function (e) {
+    if (e.code !== "Space") return;
+    var t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "BUTTON" || t.tagName === "TEXTAREA")) return;
+    e.preventDefault();
+    primeAudio();
+    if (running) pause(); else start();
+  });
+
+  paint();
+})();
+</script>
+</body>
+</html>

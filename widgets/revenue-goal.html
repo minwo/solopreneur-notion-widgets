@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monthly Revenue Goal — Notion Widget</title>
+<meta name="color-scheme" content="light dark">
+<style>
+  :root{
+    --bg:#ffffff;
+    --fg:#191919;
+    --muted:#787774;
+    --line:#ebebea;
+    --track:#f1f1ef;
+    --accent:#4f46e5;
+    --accent-soft:rgba(79,70,229,.12);
+    --accent-2:#8b84f0;
+    --good:#0f9d58;
+    --warn:#c2410c;
+    --radius:14px;
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue","Pretendard","Apple SD Gothic Neo",Arial,sans-serif;
+  }
+  html[data-theme="dark"]{
+    --bg:#191919;
+    --fg:#e9e9e7;
+    --muted:#9b9a97;
+    --line:#2e2e2e;
+    --track:#262626;
+    --good:#4ade80;
+    --warn:#fb923c;
+  }
+  html[data-theme="paper"]{
+    --bg:#f8f4ea;
+    --fg:#2f2a24;
+    --muted:#8a8172;
+    --line:#e6dccb;
+    --track:#ece3d3;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--fg);
+    font-family:var(--font);
+    -webkit-font-smoothing:antialiased;
+    display:grid;
+    place-items:center;
+    padding:14px;
+  }
+  .card{
+    width:100%;
+    max-width:560px;
+    padding:clamp(14px,4vw,20px) clamp(16px,4.4vw,22px);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    background:var(--bg);
+  }
+  .head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    margin-bottom:14px;
+  }
+  .title{
+    display:flex;
+    align-items:center;
+    gap:7px;
+    min-width:0;
+    font-size:12.5px;
+    font-weight:600;
+    letter-spacing:.01em;
+    color:var(--fg);
+  }
+  .dot{
+    width:7px;height:7px;border-radius:99px;
+    background:var(--accent);
+    box-shadow:0 0 0 3px var(--accent-soft);
+    flex:none;
+  }
+  .title span{
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .pill{
+    flex:none;
+    font-size:11px;
+    font-weight:600;
+    line-height:1;
+    padding:6px 9px;
+    border-radius:99px;
+    background:var(--accent-soft);
+    color:var(--accent);
+    white-space:nowrap;
+  }
+  .pill.is-ahead{color:var(--good);background:rgba(15,157,88,.11)}
+  .pill.is-behind{color:var(--warn);background:rgba(194,65,12,.11)}
+  .sub{
+    margin:-6px 0 12px;
+    font-size:11.5px;
+    color:var(--muted);
+    letter-spacing:.01em;
+  }
+  .hero{
+    display:flex;
+    align-items:flex-end;
+    justify-content:space-between;
+    gap:12px;
+    margin-bottom:12px;
+  }
+  .pct{
+    font-size:clamp(34px,10vw,42px);
+    font-weight:700;
+    line-height:.95;
+    letter-spacing:-.03em;
+    font-variant-numeric:tabular-nums;
+  }
+  .pct small{
+    font-size:.4em;
+    font-weight:600;
+    letter-spacing:0;
+    color:var(--muted);
+    margin-left:2px;
+    vertical-align:.35em;
+  }
+  .amounts{
+    text-align:right;
+    font-size:12.5px;
+    color:var(--muted);
+    line-height:1.45;
+    font-variant-numeric:tabular-nums;
+    padding-bottom:3px;
+  }
+  .amounts b{
+    display:block;
+    font-size:14px;
+    font-weight:650;
+    color:var(--fg);
+  }
+  .track{
+    position:relative;
+    height:9px;
+    border-radius:99px;
+    background:var(--track);
+    overflow:visible;
+    margin-bottom:16px;
+  }
+  .fill{
+    height:100%;
+    width:0%;
+    border-radius:99px;
+    background:linear-gradient(90deg,var(--accent),var(--accent-2,var(--accent)));
+    transition:width .5s cubic-bezier(.22,.8,.24,1);
+  }
+  .pin{
+    position:absolute;
+    top:-4px;
+    bottom:-4px;
+    width:2px;
+    border-radius:2px;
+    background:var(--fg);
+    opacity:.28;
+    transform:translateX(-1px);
+  }
+  .stats{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:8px;
+    margin:0;
+    padding-top:12px;
+    border-top:1px solid var(--line);
+  }
+  .stat{min-width:0}
+  .stat dt{
+    font-size:10.5px;
+    font-weight:600;
+    letter-spacing:.04em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:4px;
+    white-space:nowrap;
+  }
+  .stat dd{
+    margin:0;
+    font-size:14px;
+    font-weight:650;
+    font-variant-numeric:tabular-nums;
+    letter-spacing:-.01em;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .stat dd.is-accent{color:var(--accent)}
+  .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  @media (max-width:280px){
+    .stats{grid-template-columns:1fr 1fr}
+    .stat:last-child{display:none}
+  }
+  @media (max-width:360px){
+    .stat dt{font-size:9.5px;letter-spacing:.02em}
+    .stat dd{font-size:13px}
+    .stats{gap:6px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .fill{transition:none}
+  }
+</style>
+</head>
+<body>
+<main class="card" id="card">
+  <div class="head">
+    <div class="title"><i class="dot" aria-hidden="true"></i><span id="wTitle">Monthly Revenue Goal</span></div>
+    <div class="pill" id="pill">On track</div>
+  </div>
+  <p class="sub" id="sub">—</p>
+
+  <div class="hero">
+    <div class="pct"><span id="pct">0</span><small>%</small></div>
+    <div class="amounts">
+      <b id="earned">$0</b>
+      <span id="ofGoal">of $0</span>
+    </div>
+  </div>
+
+  <div class="track" id="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <div class="fill" id="fill"></div>
+    <div class="pin" id="pin" title="Where you should be today"></div>
+  </div>
+
+  <dl class="stats">
+    <div class="stat"><dt>Days left</dt><dd id="daysLeft">—</dd></div>
+    <div class="stat"><dt>Needed / day</dt><dd id="daily" class="is-accent">—</dd></div>
+    <div class="stat"><dt>Projected</dt><dd id="projected">—</dd></div>
+  </dl>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var qs = new URLSearchParams(window.location.search);
+
+  function str(key, fallback) {
+    var v = qs.get(key);
+    return v === null || v.trim() === "" ? fallback : v.trim();
+  }
+  function num(key, fallback) {
+    var raw = qs.get(key);
+    if (raw === null) return fallback;
+    var v = parseFloat(String(raw).replace(/[\s,_]/g, ""));
+    return isFinite(v) ? v : fallback;
+  }
+  function clamp(n, min, max) { return Math.min(max, Math.max(min, n)); }
+
+  /* ---------- theme ---------- */
+  var THEMES = { light: 1, dark: 1, paper: 1 };
+  var theme = (str("theme", "light") || "light").toLowerCase();
+  if (!THEMES[theme]) theme = "light";
+  document.documentElement.setAttribute("data-theme", theme);
+
+  /* ---------- accent ---------- */
+  var accent = str("accent", "#4f46e5").replace(/^#/, "");
+  if (!/^([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(accent)) accent = "4f46e5";
+  if (accent.length === 3) accent = accent.split("").map(function (c) { return c + c; }).join("");
+  var rgb = [0, 2, 4].map(function (i) { return parseInt(accent.substr(i, 2), 16); });
+  var lift = theme === "dark" ? 0.18 : 0.28;
+  var rgb2 = rgb.map(function (c) { return Math.round(c + (255 - c) * lift); });
+  var hex2 = "#" + rgb2.map(function (c) { return ("0" + c.toString(16)).slice(-2); }).join("");
+  var root = document.documentElement.style;
+  root.setProperty("--accent", "#" + accent.toLowerCase());
+  root.setProperty("--accent-2", hex2);
+  root.setProperty("--accent-soft", "rgba(" + rgb.join(",") + ",0.13)");
+
+  /* ---------- currency ---------- */
+  var SYMBOLS = { usd: "$", eur: "\u20AC", gbp: "\u00A3", krw: "\u20A9", cad: "CA$", aud: "A$" };
+  var curKey = str("currency", "usd").toLowerCase().replace(/^\$/, "usd").replace(/^\u20AC/, "eur").replace(/^\u00A3/, "gbp");
+  var symbol = SYMBOLS[curKey] || (str("currency", "$") === "$" ? "$" : str("currency", "$"));
+
+  function money(value) {
+    var v = Math.abs(value);
+    var digits = v > 0 && v < 10 ? 2 : 0;
+    var s = v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    return (value < 0 ? "-" : "") + symbol + s;
+  }
+  function moneyShort(value) {
+    var v = Math.abs(value);
+    if (v >= 1000000) return (value < 0 ? "-" : "") + symbol + (v / 1000000).toFixed(v >= 10000000 ? 0 : 1).replace(/\.0$/, "") + "M";
+    if (v >= 100000) return (value < 0 ? "-" : "") + symbol + Math.round(v / 1000) + "k";
+    return money(value);
+  }
+
+  /* ---------- inputs ---------- */
+  var goal = Math.max(0, num("goal", 10000));
+  var current = Math.max(0, num("current", 6400));
+  var title = str("title", "Monthly Revenue Goal").slice(0, 60);
+
+  /* ---------- calendar math ---------- */
+  var now = new Date();
+  var year = now.getFullYear();
+  var month = now.getMonth();
+  var daysInMonth = new Date(year, month + 1, 0).getDate();
+  var dayOfMonth = now.getDate();
+  var daysLeft = Math.max(0, daysInMonth - dayOfMonth);        // full days after today
+  var daysIncludingToday = Math.max(1, daysInMonth - dayOfMonth + 1);
+  var elapsed = clamp(dayOfMonth / daysInMonth, 0, 1);
+
+  var remaining = Math.max(0, goal - current);
+  var pct = goal > 0 ? (current / goal) * 100 : 0;
+  var dailyNeeded = remaining > 0 ? remaining / daysIncludingToday : 0;
+  var expected = goal * elapsed;
+  var planDelta = current - expected;
+  var projected = elapsed > 0 ? current / elapsed : current;
+  var reached = goal > 0 && current >= goal;
+
+  /* ---------- render ---------- */
+  var el = {
+    title: document.getElementById("wTitle"),
+    pill: document.getElementById("pill"),
+    sub: document.getElementById("sub"),
+    pct: document.getElementById("pct"),
+    earned: document.getElementById("earned"),
+    ofGoal: document.getElementById("ofGoal"),
+    track: document.getElementById("track"),
+    fill: document.getElementById("fill"),
+    pin: document.getElementById("pin"),
+    daysLeft: document.getElementById("daysLeft"),
+    daily: document.getElementById("daily"),
+    projected: document.getElementById("projected")
+  };
+
+  var monthName = now.toLocaleString("en-US", { month: "long" });
+  el.title.textContent = title;
+  el.sub.textContent = monthName + " " + year + " \u00B7 " + Math.round(elapsed * 100) + "% of month elapsed";
+
+  el.pct.textContent = pct >= 1000 ? "999+" : String(Math.round(pct));
+  el.earned.textContent = money(current);
+  el.ofGoal.textContent = goal > 0 ? "of " + money(goal) : "no goal set";
+
+  var width = clamp(pct, 0, 100);
+  el.fill.style.width = width + "%";
+  el.pin.style.left = (elapsed * 100) + "%";
+  el.track.setAttribute("aria-valuenow", String(Math.round(clamp(pct, 0, 100))));
+  el.track.setAttribute("aria-label", "Revenue goal progress: " + Math.round(pct) + "% of " + money(goal));
+
+  el.daysLeft.textContent = goal <= 0 ? "\u2014" : (daysLeft === 0 ? "Last day" : String(daysLeft));
+  el.daily.textContent = goal <= 0 ? "\u2014" : (remaining > 0 ? moneyShort(Math.ceil(dailyNeeded)) : "Reached");
+  el.projected.textContent = goal <= 0 ? "\u2014" : (reached ? moneyShort(current) : moneyShort(projected));
+
+  var pillText, pillClass = "";
+  if (goal <= 0) {
+    pillText = "Set a goal";
+  } else if (reached) {
+    pillText = "Goal reached \u2713";
+    pillClass = "is-ahead";
+  } else if (Math.abs(planDelta) < Math.max(goal * 0.01, 1)) {
+    pillText = "On track";
+  } else if (planDelta > 0) {
+    pillText = moneyShort(planDelta) + " ahead";
+    pillClass = "is-ahead";
+  } else {
+    pillText = moneyShort(-planDelta) + " behind";
+    pillClass = "is-behind";
+  }
+  el.pill.textContent = pillText;
+  el.pill.className = "pill" + (pillClass ? " " + pillClass : "");
+})();
+</script>
+</body>
+</html>
